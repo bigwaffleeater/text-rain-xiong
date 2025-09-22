@@ -38,6 +38,19 @@ export class RainingApp extends gfx.GfxApp
     private displayImage: ImageData | null;
     private obstacleImage: ImageData | null;
     private backgroundRect: gfx.Mesh2 | null;
+    private text: string = "You can stand under my umbrella"
+    private textIndex = 0;
+    private frameCounter = 0;
+    private rainDrops = new Array<gfx.Node2>();
+    // Need to loop through the raindrops in update() 
+    // Every time we have a raindrop, we need to update the location
+    // Start with physics of the raindrop falling first in general 
+    // When finished with general physics, then work on threshold.
+    // When it's below threshold, the raindrop has to move up
+    // If the raindrop falls off the screen, remove it from the array/don't create new raindrop, just reset the location of raindrop
+    // to the top of the screen again. 
+    // 
+
 
 
 
@@ -161,28 +174,144 @@ export class RainingApp extends gfx.GfxApp
                 // to set its pixels to a grayscale and mirrored version of the sourceImage as part of
                 // your assignment.  This line just copies the pixels from sourceImage to this.displayImage
                 // so this should display the exact pixels coming from the webcam or video file.
-                ImageUtils.copyPixels(sourceImage, this.displayImage);
 
+                // Grayscale conversion
+                for (let i = 0; i < sourceImage.data.length; i += 4) {
+                    // Grayscale conversion formula
+                    const gray = (sourceImage.data[i + 0] + sourceImage.data[i + 1] + sourceImage.data[i + 2])/3;
 
+                    // Convert all RGB values to gray
+                    this.displayImage.data[i + 0] = gray;
+                    this.displayImage.data[i + 1] = gray;
+                    this.displayImage.data[i + 2] = gray;
+
+                    // Keep opacity maxed out
+                    this.displayImage.data[i + 3] = 255;
+                }
+
+                // Loop for mirroring the camera 
+                // First for loop determines each row. 
+                // Second for loop determines each column,
+                // But we only do half the column since we are swapping indexes
+                for (let i = 0; i < height; i++) {
+                    for (let j = 0; j < width/2; j++) {
+                        // Determines left pixel index and goes by 4 because of how the Image array is structured 
+                        const leftPixel = (i * width + j) * 4;
+
+                        // Finds the mirroring column to the current column index
+                        const destCol = width - 1 - j; 
+
+                        // Determines the right pixel index, and multiplies it by 4 because of how Image array is structured 
+                        const rightPixel = (i * width + destCol) * 4;
+                        
+                        // Loop to swap the left and right indexes
+                        for (let k = 0; k < 4; k++) { 
+                            const temp = this.displayImage.data[leftPixel + k];
+                            this.displayImage.data[leftPixel + k] = this.displayImage.data[rightPixel + k];
+                            this.displayImage.data[rightPixel + k] = temp;
+                        }
+                    }
+                }
+    
+
+                
+                
                 // this.obstacleImage is the image you should use to prevent the rain from falling through
                 // dark pixels.  You will need to set its pixels to a thresholded version of the displayImage.
                 // To help with debugging your code, the app will display this.obstacleImage instead of
                 // this.displayImage when you check the Debug Mode checkbox.  This example, sets each pixel
                 // of the obstacleImage to the color red.
-                for (let i=0; i < this.obstacleImage.data.length; i += 4) {
-                    this.obstacleImage.data[i + 0] = 255; // red channel
-                    this.obstacleImage.data[i + 1] = 0;   // green channel
-                    this.obstacleImage.data[i + 2] = 0;   // blue channel
-                    this.obstacleImage.data[i + 3] = 255;   // alpha channel
+                for (let i = 0; i < this.obstacleImage.data.length; i += 4) {
+                    // Just grab the value of red since r,g,b are all the same value from the grayscale loop
+                    const grayValue = this.displayImage.data[i];
+
+                    // If the current grayvalue of displayImage is less than the threshold, turn 
+                    // that pixel to a black pixel on obstacleImage
+                    if (grayValue < this.threshold * 255) {
+                        this.obstacleImage.data[i + 0] = 0; 
+                        this.obstacleImage.data[i + 1] = 0;  
+                        this.obstacleImage.data[i + 2] = 0;  
+                        this.obstacleImage.data[i + 3] = 255; 
+                    } else {
+                    // Otherwise turn the pixel white if it's higher than threshold
+                        this.obstacleImage.data[i + 0] = 255; 
+                        this.obstacleImage.data[i + 1] = 255; 
+                        this.obstacleImage.data[i + 2] = 255; 
+                        this.obstacleImage.data[i + 3] = 255; // alpha = 255 (opaque)
+                    }
                 }
 
+                this.frameCounter++;
+
+                // Spawn raindrops, depends on frames to prevent overspawning of raindrops
+                if (this.frameCounter % 30 === 0) {   // every 30 frames (~0.5s at 60fps)
+                    // Get character from string using the index
+                    const char = this.text[this.textIndex];
+
+                    // Move to next character index logic
+                    this.textIndex++;
+                    if (this.textIndex >= this.text.length) {
+                        this.textIndex = 0;
+                    }
+
+                    // Create a text using that character
+                    const textMesh = gfx.Geometry2Factory.createRect(0.08, 0.08);
+                    const textTexture = new gfx.Text(char, 64, 64, '48px monospace', gfx.Color.WHITE);
+                    textMesh.material.texture = textTexture;
+                    textMesh.material.color = gfx.Color.BLUE;
+
+                    // Starting position of character
+                    textMesh.position.x = (Math.random() - 0.5) * 1.6;
+                    textMesh.position.y = 1.0;
+
+                    // Add the character into the scene
+                    this.scene.add(textMesh);
+                    this.rainDrops.push(textMesh);
+                }
+
+                // Calculate how raindrops will move and how they will get removed from the screen
+                // For loop used to go through the rainDrop array 
+                for (let i = this.rainDrops.length - 1; i >= 0; i--) {
+                    // Essentially "pop" a raindrop from the array
+                    const drop = this.rainDrops[i];
+
+                    // Let raindrop fall from screen
+                    const newY = drop.position.y - 0.003;
+
+                    // If statement used to detect if raindrop has hit an obstacle
+                    // (anything that is below the threshold)
+                    let hitObstacle = false;
+                    if (this.obstacleImage) {
+                        const col = this.sceneXtoImageColumn(drop.position.x, this.obstacleImage.width);
+                        const row = this.sceneYtoImageRow(newY, this.obstacleImage.height);
+                        const pixelIndex = (row * this.obstacleImage.width + col) * 4;
+                        const grayValue = this.obstacleImage.data[pixelIndex];
+                        // Boolean statement that turns true if grayValue is less than the threshold
+                        hitObstacle = grayValue < this.threshold * 255; 
+                    }
+                    
+                    // If hitObstacle is true, increase the y
+                    if (hitObstacle) {
+                        drop.position.y += 0.01;
+                    } else {
+                    // Otherwise, rainDrop will continue to fall
+                        drop.position.y = newY;
+                    }
+
+                    // Once rainDrop falls off the screen, remove it from the screen and the array
+                    if (drop.position.y < -1.1) {
+                        drop.remove();
+                        this.rainDrops.splice(i, 1);
+                    }
+                }
 
 
                 
                 // If not debugging, sets the texture for the background rect to this.displayImage.
                 // If debugging, sets the texture for the background rect to this.obstacleImage.
                 this.updateBackgroundRectTexture();
-            }
+
+            }    
         }
     }
 
@@ -214,25 +343,32 @@ export class RainingApp extends gfx.GfxApp
     /** Convert the x value of a location in 2D scene coordinates to the nearest column number 
      * of an image stretched across the screen. */
     sceneXtoImageColumn(x: number, imageWidth: number): number {
-        return 0;
+        const normalizedX = (x + 1.0) / 2.0; 
+        const col = Math.round(normalizedX * (imageWidth - 1));
+        
+        return Math.max(0, Math.min(imageWidth - 1, col));
     }
 
     /** Convert the y value of a location in 2D scene coordinates to the nearest row number 
      * of an image stretched across the screen. */
     sceneYtoImageRow(y: number, imageHeight: number): number {
-        return 0;
+        const normalizedY = (1.0 - y) / 2.0; 
+        const row = Math.round(normalizedY * (imageHeight - 1));
+        return Math.max(0, Math.min(imageHeight - 1, row));
     }
 
     /** Convert the column number of a pixel in an image stretched across the screen to the
      * x value of a location in 2D scene coordinates. */
     imageColumnToSceneX(col: number, imageWidth: number): number {
-        return 0.0;
+        const normalizedCol = col / (imageWidth - 1);
+        return (normalizedCol * 2.0) - 1.0;
     }
 
     /** Convert the row number of a pixel in an image stretched across the screen to the
      * y value of a location in 2D scene coordinates. */
     imageRowToSceneY(row: number, imageHeight: number): number {
-        return 0.0;
+        const normalizedRow = row / (imageHeight - 1);
+        return 1.0 - (normalizedRow * 2.0);
     }
 
 

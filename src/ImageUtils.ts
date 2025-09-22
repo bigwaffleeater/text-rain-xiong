@@ -77,7 +77,8 @@ export class ImageUtils
      */
     public static getRed(image: ImageData, col: number, row: number): number
     {
-        return 0;
+        const index = (row * image.width + col) * 4;
+        return image.data[index];
     }
 
     /**
@@ -86,7 +87,8 @@ export class ImageUtils
      */
     public static getGreen(image: ImageData, col: number, row: number): number
     {
-        return 0;
+        const index = (row * image.width + col) * 4;
+        return image.data[index+1];
     }
 
     /**
@@ -95,7 +97,8 @@ export class ImageUtils
      */
     public static getBlue(image: ImageData, col: number, row: number): number
     {
-        return 0;
+        const index = (row * image.width + col) * 4;
+        return image.data[index+2];
     }
 
     /**
@@ -104,7 +107,8 @@ export class ImageUtils
      */
     public static getAlpha(image: ImageData, col: number, row: number): number
     {
-        return 0;
+        const index = (row * image.width + col) * 4;
+        return image.data[index+3];
     }
 
     /**
@@ -113,7 +117,11 @@ export class ImageUtils
      */
     public static getPixel(image: ImageData, col: number, row: number): gfx.Color
     {
-        return gfx.Color.BLACK;
+        const r = this.getRed(image, col, row) / 255.0;
+        const g = this.getGreen(image, col, row) / 255.0;
+        const b = this.getBlue(image, col, row) / 255.0;
+        const a = this.getAlpha(image, col, row) / 255.0;
+        return new gfx.Color(r, g, b, a);
     }
 
     
