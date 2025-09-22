@@ -284,8 +284,13 @@ export class RainingApp extends gfx.GfxApp
                     if (this.obstacleImage) {
                         const col = this.sceneXtoImageColumn(drop.position.x, this.obstacleImage.width);
                         const row = this.sceneYtoImageRow(newY, this.obstacleImage.height);
+
+                        // Find index of pixel within the Image array
                         const pixelIndex = (row * this.obstacleImage.width + col) * 4;
+                        
+                        // Get grayValue from the color indexes
                         const grayValue = this.obstacleImage.data[pixelIndex];
+
                         // Boolean statement that turns true if grayValue is less than the threshold
                         hitObstacle = grayValue < this.threshold * 255; 
                     }
